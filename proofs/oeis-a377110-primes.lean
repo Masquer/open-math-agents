@@ -1,333 +1,227 @@
 import OMAStatements.S_oeis_a377110_primes
+import Mathlib
 
-namespace OMA.S_oeis_a377110_primes_proof
+namespace OMA.OEISA377110PRIMES
 
 open OMA.S_oeis_a377110_primes
 
-private lemma a_step (n : ℕ) :
-    a (n + 4) = 8 * a (n + 3) - 14 * a (n + 2) - 8 * a (n + 1) + 23 * a n :=
-  rfl
+open OMA.S_oeis_a377110_primes
 
-private def aMod (p : ℕ) : ℕ → ZMod p
-  | 0 => 0
-  | 1 => 1
-  | 2 => 4
-  | 3 => 23
-  | n + 4 => 8 * aMod p (n + 3) - 14 * aMod p (n + 2) - 8 * aMod p (n + 1) + 23 * aMod p n
+noncomputable def sg (p : ℕ) (n : ℕ) : ZMod p × ZMod p × ZMod p × ZMod p :=
+  (((coords n).1 : ZMod p), ((coords n).2.1 : ZMod p), ((coords n).2.2.1 : ZMod p),
+    ((coords n).2.2.2 : ZMod p))
 
-private lemma aMod_eq_cast (p : ℕ) (n : ℕ) : (a n : ZMod p) = aMod p n := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 => simp [a, aMod]
-    | 1 => simp [a, aMod]
-    | 2 => simp [a, aMod]
-    | 3 => simp [a, aMod]
-    | m + 4 =>
-      rw [a_step, aMod]
-      push_cast
-      rw [ih (m + 3) (by omega), ih (m + 2) (by omega),
-          ih (m + 1) (by omega), ih m (by omega)]
+def stepF (p : ℕ) (c : ZMod p × ZMod p × ZMod p × ZMod p) : ZMod p × ZMod p × ZMod p × ZMod p :=
+  (2 * c.1 + 2 * c.2.1 + 3 * c.2.2.1, c.1 + 2 * c.2.1 + 3 * c.2.2.2,
+    c.1 + 2 * c.2.2.1 + 2 * c.2.2.2, c.2.1 + c.2.2.1 + 2 * c.2.2.2)
 
-private lemma dvd_a_iff (p : ℕ) (n : ℕ) : (p : ℤ) ∣ a n ↔ aMod p n = 0 := by
-  rw [← aMod_eq_cast, ZMod.intCast_zmod_eq_zero_iff_dvd]
+theorem sg_succ (p n : ℕ) : sg p (n + 1) = stepF p (sg p n) := by
+  simp [sg, stepF, coords]
 
-private lemma aMod23_step (n : ℕ) :
-    aMod 23 (n + 4) = 8 * aMod 23 (n + 3) - 14 * aMod 23 (n + 2) - 8 * aMod 23 (n + 1) := by
-  have h23 : (23 : ZMod 23) = 0 := by decide
-  rw [aMod, h23, zero_mul, add_zero]
+theorem stepF_inj (p : ℕ) (hp : p.Prime) (h23 : p ≠ 23) : Function.Injective (stepF p) := by
+  have : Fact p.Prime := ⟨hp⟩
+  have h23' : (23 : ZMod p) ≠ 0 := by
+    intro h
+    have h' : ((23 : ℕ) : ZMod p) = 0 := by exact_mod_cast h
+    rw [ZMod.natCast_eq_zero_iff] at h'
+    exact h23 ((Nat.prime_dvd_prime_iff_eq hp (by norm_num)).mp h')
+  rintro ⟨x, y, z, w⟩ ⟨x', y', z', w'⟩ h
+  simp only [stepF, Prod.mk.injEq] at h
+  obtain ⟨e1, e2, e3, e4⟩ := h
+  have hx : (23 : ZMod p) * (x - x') = 0 := by
+    linear_combination 2 * e1 + 10 * e2 + 9 * e3 - 24 * e4
+  have hy : (23 : ZMod p) * (y - y') = 0 := by
+    linear_combination 5 * e1 + 2 * e2 - 12 * e3 + 9 * e4
+  have hz : (23 : ZMod p) * (z - z') = 0 := by
+    linear_combination 3 * e1 - 8 * e2 + 2 * e3 + 10 * e4
+  have hw : (23 : ZMod p) * (w - w') = 0 := by
+    linear_combination -4 * e1 + 3 * e2 + 5 * e3 + 2 * e4
+  have fx := sub_eq_zero.mp ((mul_eq_zero.mp hx).resolve_left h23')
+  have fy := sub_eq_zero.mp ((mul_eq_zero.mp hy).resolve_left h23')
+  have fz := sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left h23')
+  have fw := sub_eq_zero.mp ((mul_eq_zero.mp hw).resolve_left h23')
+  rw [fx, fy, fz, fw]
 
-private def step23 (s : ZMod 23 × ZMod 23 × ZMod 23) : ZMod 23 × ZMod 23 × ZMod 23 :=
-  (s.2.1, s.2.2, 8 * s.2.2 - 14 * s.2.1 - 8 * s.1)
+theorem c23 : coords 23 = (5784397706237854, 4090186754982235, 3339623572751061, 2361470423992852)
+    ∧ coords 1 = (2, 1, 1, 0) ∧ coords 3 = (38, 23, 21, 12) := by
+  have h0 : coords 0 = (1, 0, 0, 0) := rfl
+  have h1 : coords 1 = (2, 1, 1, 0) := by
+    rw [show (1 : ℕ) = 0 + 1 from rfl, coords, h0]; norm_num
+  have h2 : coords 2 = (9, 4, 4, 2) := by
+    rw [show (2 : ℕ) = 1 + 1 from rfl, coords, h1]; norm_num
+  have h3 : coords 3 = (38, 23, 21, 12) := by
+    rw [show (3 : ℕ) = 2 + 1 from rfl, coords, h2]; norm_num
+  have h4 : coords 4 = (185, 120, 104, 68) := by
+    rw [show (4 : ℕ) = 3 + 1 from rfl, coords, h3]; norm_num
+  have h5 : coords 5 = (922, 629, 529, 360) := by
+    rw [show (5 : ℕ) = 4 + 1 from rfl, coords, h4]; norm_num
+  have h6 : coords 6 = (4689, 3260, 2700, 1878) := by
+    rw [show (6 : ℕ) = 5 + 1 from rfl, coords, h5]; norm_num
+  have h7 : coords 7 = (23998, 16843, 13845, 9716) := by
+    rw [show (7 : ℕ) = 6 + 1 from rfl, coords, h6]; norm_num
+  have h8 : coords 8 = (123217, 86832, 71120, 50120) := by
+    rw [show (8 : ℕ) = 7 + 1 from rfl, coords, h7]; norm_num
+  have h9 : coords 9 = (633458, 447241, 365697, 258192) := by
+    rw [show (9 : ℕ) = 8 + 1 from rfl, coords, h8]; norm_num
+  have h10 : coords 10 = (3258489, 2302516, 1881236, 1329322) := by
+    rw [show (10 : ℕ) = 9 + 1 from rfl, coords, h9]; norm_num
+  have h11 : coords 11 = (16765718, 11851487, 9679605, 6842396) := by
+    rw [show (11 : ℕ) = 10 + 1 from rfl, coords, h10]; norm_num
+  have h12 : coords 12 = (86273225, 60995880, 49809720, 35215884) := by
+    rw [show (12 : ℕ) = 11 + 1 from rfl, coords, h11]; norm_num
+  have h13 : coords 13 = (443967370, 313912637, 256324433, 181237368) := by
+    rw [show (13 : ℕ) = 12 + 1 from rfl, coords, h12]; norm_num
+  have h14 : coords 14 = (2284733313, 1615504748, 1319090972, 932711806) := by
+    rw [show (14 : ℕ) = 13 + 1 from rfl, coords, h13]; norm_num
+  have h15 : coords 15 = (11757749038, 8313878227, 6788338869, 4800019332) := by
+    rw [show (15 : ℕ) = 14 + 1 from rfl, coords, h14]; norm_num
+  have h16 : coords 16 = (60508271137, 42785563488, 34934465440, 24702255760) := by
+    rw [show (16 : ℕ) = 15 + 1 from rfl, coords, h15]; norm_num
+  have h17 : coords 17 = (311391065570, 220186165393, 179781713537, 127124540448) := by
+    rw [show (17 : ℕ) = 16 + 1 from rfl, coords, h16]; norm_num
+  have h18 : coords 18 = (1602499602537, 1133137017700, 925203573540, 654216959826) := by
+    rw [show (18 : ℕ) = 17 + 1 from rfl, coords, h17]; norm_num
+  have h19 : coords 19 = (8246883961094, 5831424517415, 4761340669269, 3366774510892) := by
+    rw [show (19 : ℕ) = 18 + 1 from rfl, coords, h18]; norm_num
+  have h20 : coords 20 = (42440638964825, 30010056528600, 24503114321416, 17326314208468) := by
+    rw [show (20 : ℕ) = 19 + 1 from rfl, coords, h19]; norm_num
+  have h21 : coords 21 = (218410733951098, 154439694647429, 126099496024593, 89165799266952) := by
+    rw [show (21 : ℕ) = 20 + 1 from rfl, coords, h20]; norm_num
+  have h22 : coords 22 = (1123999345270833, 794787521046812, 648941324534188, 458870789205926) := by
+    rw [show (22 : ℕ) = 21 + 1 from rfl, coords, h21]; norm_num
+  have h23 : coords 23 = (5784397706237854, 4090186754982235, 3339623572751061, 2361470423992852) := by
+    rw [show (23 : ℕ) = 22 + 1 from rfl, coords, h22]; norm_num
+  exact ⟨h23, h1, h3⟩
 
-private def tup23 : ℕ → ZMod 23 × ZMod 23 × ZMod 23
-  | 0 => (1, 4, 0)
-  | n + 1 => step23 (tup23 n)
-
-private lemma tup23_eq (n : ℕ) :
-    tup23 n = (aMod 23 (n + 1), aMod 23 (n + 2), aMod 23 (n + 3)) := by
-  induction n with
-  | zero =>
-    simp only [tup23, aMod]
-    decide
-  | succ n ih =>
-    rw [tup23, ih, step23]
-    refine Prod.ext rfl (Prod.ext rfl ?_)
-    have h4 : aMod 23 (n + 1 + 3) = aMod 23 (n + 4) := by congr 1
-    rw [h4, aMod23_step]
-
-private lemma tup23_add_22 (m : ℕ) : tup23 (m + 22) = tup23 m := by
-  induction m with
-  | zero => decide
-  | succ m ih =>
-    have h1 : m + 1 + 22 = (m + 22) + 1 := by omega
-    rw [h1, tup23, ih, ← tup23]
-
-private lemma aMod23_add_22 {n : ℕ} (hn : 1 ≤ n) : aMod 23 (n + 22) = aMod 23 n := by
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  have h1 := congrArg Prod.fst (tup23_eq (m + 22))
-  have h2 := congrArg Prod.fst (tup23_eq m)
-  rw [tup23_add_22 m] at h1
-  have h3 : m + 22 + 1 = m + 1 + 22 := by omega
-  rw [h3] at h1
-  exact h1.symm.trans h2
-
-private lemma aMod23_add_mul_22 {n : ℕ} (hn : 1 ≤ n) (q : ℕ) :
-    aMod 23 (n + 22 * q) = aMod 23 n := by
-  induction q with
-  | zero => simp
-  | succ q ih =>
-    have h1 : n + 22 * (q + 1) = (n + 22 * q) + 22 := by omega
-    rw [h1, aMod23_add_22 (by omega), ih]
-
-private lemma tup23_small_zero :
-    ∀ r : Fin 22, (tup23 r.1).1 = 0 ↔ r.1 = 2 := by
-  decide
-
-private lemma aMod23_small_zero :
-    ∀ r : Fin 22, aMod 23 (r.1 + 1) = 0 ↔ r.1 = 2 := by
-  intro r
-  have h : (tup23 r.1).1 = aMod 23 (r.1 + 1) := congrArg Prod.fst (tup23_eq r.1)
-  rw [← h]
-  exact tup23_small_zero r
-
-private def k23 : ℕ → ℕ
-  | 0 => 0
-  | j + 1 => 3 + 22 * j
-
-private lemma solve_23 :
-    Set.Infinite {n : ℕ | (23 : ℤ) ∣ a n} ∧
-    ∃ k : ℕ → ℕ,
-      StrictMono k ∧
-      (∀ n : ℕ, (23 : ℤ) ∣ a n ↔ ∃ j : ℕ, k j = n) ∧
-      ∃ N d : ℕ, 0 < d ∧ ∀ j : ℕ, N ≤ j → gap k (j + d) = gap k j := by
-  have hk_mono : StrictMono k23 := by
-    intro i j hij
-    cases i with
-    | zero =>
-      cases j with
-      | zero => omega
-      | succ j => simp [k23]
-    | succ i =>
-      cases j with
-      | zero => omega
-      | succ j => simp [k23]; omega
-  have hk_iff : ∀ n : ℕ, (23 : ℤ) ∣ a n ↔ ∃ j : ℕ, k23 j = n := by
-    intro n
-    change ((23 : ℕ) : ℤ) ∣ a n ↔ _
-    rw [dvd_a_iff]
-    cases n with
-    | zero =>
-      constructor
-      · intro _; exact ⟨0, rfl⟩
-      · intro _; rfl
-    | succ m =>
-      have hdiv : m + 1 = (m % 22 + 1) + 22 * (m / 22) := by
-        have := Nat.div_add_mod m 22
-        omega
-      rw [hdiv, aMod23_add_mul_22 (by omega)]
-      have hmod : m % 22 < 22 := Nat.mod_lt m (by omega)
-      rw [aMod23_small_zero ⟨m % 22, hmod⟩]
-      dsimp only
-      constructor
-      · intro hr
-        refine ⟨m / 22 + 1, ?_⟩
-        simp only [k23]
-        omega
-      · rintro ⟨j, hj⟩
-        cases j with
-        | zero =>
-          simp only [k23] at hj
-          omega
-        | succ q =>
-          simp only [k23] at hj
-          omega
-  have hinf : Set.Infinite {n : ℕ | (23 : ℤ) ∣ a n} := by
-    refine Set.infinite_of_injective_forall_mem hk_mono.injective fun j => ?_
-    exact (hk_iff (k23 j)).mpr ⟨j, rfl⟩
-  refine ⟨hinf, k23, hk_mono, hk_iff, 1, 1, Nat.zero_lt_one, ?_⟩
-  intro j hj
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hj
-  simp only [gap, k23]
-  omega
-
-private def state (p : ℕ) (n : ℕ) : ZMod p × ZMod p × ZMod p × ZMod p :=
-  (aMod p n, aMod p (n + 1), aMod p (n + 2), aMod p (n + 3))
-
-private lemma state_succ_eq {p : ℕ} {m n : ℕ} (h : state p m = state p n) :
-    state p (m + 1) = state p (n + 1) := by
-  simp only [state, Prod.mk.injEq] at h ⊢
-  rcases h with ⟨h0, h1, h2, h3⟩
-  refine ⟨h1, h2, h3, ?_⟩
-  change aMod p (m + 4) = aMod p (n + 4)
-  rw [aMod, aMod, h0, h1, h2, h3]
-
-private lemma state_pred_eq {p : ℕ} (hp : Nat.Prime p) (hp23 : p ≠ 23) {m n : ℕ}
-    (h : state p (m + 1) = state p (n + 1)) : state p m = state p n := by
-  haveI : Fact p.Prime := ⟨hp⟩
-  simp only [state, Prod.mk.injEq] at h ⊢
-  rcases h with ⟨h1, h2, h3, h4⟩
-  refine ⟨?_, h1, h2, h3⟩
-  have h4' : aMod p (m + 4) = aMod p (n + 4) := h4
-  rw [aMod, aMod, h1, h2, h3] at h4'
-  have hmul : (23 : ZMod p) * aMod p m = (23 : ZMod p) * aMod p n := by
-    have hdiff := congrArg (fun x => x - (8 * aMod p (n + 3) - 14 * aMod p (n + 2) - 8 * aMod p (n + 1))) h4'
-    simpa [add_sub_cancel_left] using hdiff
-  have h23ne : (23 : ZMod p) ≠ 0 := by
-    intro h0
-    have hdvd : p ∣ 23 := (ZMod.natCast_eq_zero_iff 23 p).mp h0
-    have h23p : Nat.Prime 23 := by decide
-    rcases h23p.eq_one_or_self_of_dvd p hdvd with h1' | h23'
-    · exact hp.ne_one h1'
-    · exact hp23 h23'
-  exact mul_left_cancel₀ h23ne hmul
-
-private lemma state_periodic {p : ℕ} (hp : Nat.Prime p) (hp23 : p ≠ 23) :
-    ∃ T : ℕ, 0 < T ∧ ∀ n : ℕ, aMod p (n + T) = aMod p n := by
-  haveI : NeZero p := ⟨hp.ne_zero⟩
-  obtain ⟨i, j, hij, hEq⟩ := Finite.exists_ne_map_eq_of_infinite (state p)
-  wlog hlt : i < j generalizing i j
-  · exact this j i hij.symm hEq.symm (by omega)
-  let T := j - i
-  have hTpos : 0 < T := by omega
-  have hEq' : state p i = state p (i + T) := by
-    have : i + T = j := by omega
-    rw [this]
-    exact hEq
-  have h0_aux : ∀ m : ℕ, state p m = state p (m + T) → state p 0 = state p T := by
-    intro m hm
-    induction m with
-    | zero => simpa using hm
-    | succ m ih =>
-      apply ih
-      have : m + 1 + T = (m + T) + 1 := by omega
-      rw [this] at hm
-      exact state_pred_eq hp hp23 hm
-  have h0 : state p 0 = state p T := h0_aux i hEq'
-  have hall : ∀ n : ℕ, state p (n + T) = state p n := by
-    intro n
-    induction n with
-    | zero => simpa using h0.symm
-    | succ n ih =>
-      have : n + 1 + T = (n + T) + 1 := by omega
-      rw [this]
-      exact state_succ_eq ih
-  refine ⟨T, hTpos, fun n => ?_⟩
-  exact congrArg Prod.fst (hall n)
-
-private lemma aMod_add_mul {p T : ℕ} (hper : ∀ n : ℕ, aMod p (n + T) = aMod p n)
-    (n q : ℕ) : aMod p (n + q * T) = aMod p n := by
-  induction q with
-  | zero => simp
-  | succ q ih =>
-    have h1 : n + (q + 1) * T = (n + q * T) + T := by ring
-    rw [h1, hper, ih]
-
-private lemma solve_of_periodic {p T : ℕ} (hT : 0 < T)
-    (hper : ∀ n : ℕ, aMod p (n + T) = aMod p n) :
-    Set.Infinite {n : ℕ | (p : ℤ) ∣ a n} ∧
-    ∃ k : ℕ → ℕ,
-      StrictMono k ∧
-      (∀ n : ℕ, (p : ℤ) ∣ a n ↔ ∃ j : ℕ, k j = n) ∧
-      ∃ N d : ℕ, 0 < d ∧ ∀ j : ℕ, N ≤ j → gap k (j + d) = gap k j := by
+theorem gen (P : ℕ → Prop) (N0 T n0 : ℕ) (hT : 0 < T)
+    (hper : ∀ n, N0 ≤ n → (P (n + T) ↔ P n)) (hn0 : N0 ≤ n0) (h0 : P n0) :
+    {n : ℕ | P n}.Infinite ∧ ∃ N L : ℕ, 0 < L ∧ ∀ i : ℕ, N ≤ i →
+      Nat.nth P (i + L + 1) - Nat.nth P (i + L) = Nat.nth P (i + 1) - Nat.nth P i := by
   classical
-  let S : Finset ℕ := (Finset.range T).filter (fun r => aMod p r = 0)
-  let L : List ℕ := S.sort (· ≤ ·)
-  have h0S : 0 ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hT, rfl⟩
-  have h0L : 0 ∈ L := (Finset.mem_sort (· ≤ ·)).mpr h0S
-  have hd : 0 < L.length := List.length_pos_of_mem h0L
-  let d := L.length
-  let k : ℕ → ℕ := fun j => (j / d) * T + L[j % d]'(Nat.mod_lt j hd)
-  have hL_lt_T : ∀ (i : ℕ) (hi : i < d), L[i]'hi < T := by
+  have hk : ∀ k : ℕ, P (n0 + k * T) := by
+    intro k
+    induction k with
+    | zero => simpa using h0
+    | succ k ih =>
+      have e : n0 + (k + 1) * T = (n0 + k * T) + T := by ring
+      rw [e]
+      exact (hper _ (le_trans hn0 (Nat.le_add_right _ _))).mpr ih
+  have hinf : {n : ℕ | P n}.Infinite := by
+    refine Set.infinite_of_injective_forall_mem (f := fun k : ℕ => n0 + k * T) ?_ hk
+    intro k1 k2 h
+    have h' : n0 + k1 * T = n0 + k2 * T := h
+    exact Nat.eq_of_mul_eq_mul_right hT (by omega)
+  refine ⟨hinf, ?_⟩
+  obtain ⟨c, hc⟩ : ∃ c, Nat.count P (N0 + T) = Nat.count P N0 + c :=
+    ⟨Nat.count P (N0 + T) - Nat.count P N0, by
+      have := Nat.count_monotone P (Nat.le_add_right N0 T)
+      omega⟩
+  have hcount : ∀ n, N0 ≤ n → Nat.count P (n + T) = Nat.count P n + c := by
+    intro n hn
+    induction n, hn using Nat.le_induction with
+    | base => exact hc
+    | succ n hn ih =>
+      have e : n + 1 + T = (n + T) + 1 := by omega
+      have hite : (if P (n + T) then 1 else 0 : ℕ) = if P n then 1 else 0 :=
+        if_congr (hper n hn) rfl rfl
+      rw [e, Nat.count_succ, Nat.count_succ, ih, hite]
+      ring
+  have hcpos : 0 < c := by
+    have h1 := hcount n0 hn0
+    have h2 : Nat.count P (n0 + 1) ≤ Nat.count P (n0 + T) :=
+      Nat.count_monotone P (by omega)
+    rw [Nat.count_succ, if_pos h0] at h2
+    omega
+  have hnth : ∀ i, Nat.count P N0 ≤ i → Nat.nth P (i + c) = Nat.nth P i + T := by
     intro i hi
-    have hmem : L[i]'hi ∈ S := (Finset.mem_sort (· ≤ ·)).mp (List.getElem_mem hi)
-    exact Finset.mem_range.mp (Finset.mem_filter.mp hmem).1
-  have hL_zero : ∀ (i : ℕ) (hi : i < d), aMod p (L[i]'hi) = 0 := by
-    intro i hi
-    have hmem : L[i]'hi ∈ S := (Finset.mem_sort (· ≤ ·)).mp (List.getElem_mem hi)
-    exact (Finset.mem_filter.mp hmem).2
-  have hL_sorted : L.Pairwise (· ≤ ·) := Finset.pairwise_sort S (· ≤ ·)
-  have hL_nodup : L.Nodup := Finset.sort_nodup S (· ≤ ·)
-  have hk_mono : StrictMono k := by
-    intro j₁ j₂ hlt
-    dsimp only [k]
-    have hq : j₁ / d ≤ j₂ / d := Nat.div_le_div_right (le_of_lt hlt)
-    rcases eq_or_lt_of_le hq with hqeq | hqlt
-    · have hrlt : j₁ % d < j₂ % d := by
-        have h1 := Nat.div_add_mod j₁ d
-        have h2 := Nat.div_add_mod j₂ d
-        rw [hqeq] at h1
-        omega
-      have hLle : L[j₁ % d]'(Nat.mod_lt j₁ hd) ≤ L[j₂ % d]'(Nat.mod_lt j₂ hd) :=
-        List.pairwise_iff_getElem.mp hL_sorted _ _ (Nat.mod_lt j₁ hd) (Nat.mod_lt j₂ hd) hrlt
-      have hLne : L[j₁ % d]'(Nat.mod_lt j₁ hd) ≠ L[j₂ % d]'(Nat.mod_lt j₂ hd) := by
-        intro heq
-        have := (List.Nodup.getElem_inj_iff hL_nodup).mp heq
-        omega
-      rw [hqeq]
+    have hPn : P (Nat.nth P i) := Nat.nth_mem_of_infinite hinf i
+    have hcn : Nat.count P (Nat.nth P i) = i := Nat.count_nth_of_infinite hinf i
+    have hge : N0 ≤ Nat.nth P i := by
+      by_contra hlt
+      have h2 : Nat.count P (Nat.nth P i + 1) ≤ Nat.count P N0 :=
+        Nat.count_monotone P (by omega)
+      rw [Nat.count_succ, if_pos hPn] at h2
       omega
-    · have h1 : L[j₁ % d]'(Nat.mod_lt j₁ hd) < T := hL_lt_T _ _
-      have h2 : (j₁ / d + 1) * T ≤ (j₂ / d) * T := Nat.mul_le_mul_right T hqlt
-      nlinarith
-  have hk_iff : ∀ n : ℕ, (p : ℤ) ∣ a n ↔ ∃ j : ℕ, k j = n := by
-    intro n
-    rw [dvd_a_iff]
-    constructor
-    · intro hn
-      have hrm : n % T < T := Nat.mod_lt n hT
-      have hdiv : n = n % T + (n / T) * T := by
-        have := Nat.div_add_mod n T
-        linarith
-      have hmod0 : aMod p (n % T) = 0 := by
-        have := aMod_add_mul hper (n % T) (n / T)
-        rw [← hdiv, hn] at this
-        exact this.symm
-      have hmemS : n % T ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hrm, hmod0⟩
-      have hmemL : n % T ∈ L := (Finset.mem_sort (· ≤ ·)).mpr hmemS
-      rcases List.getElem_of_mem hmemL with ⟨r, hr, hrEq⟩
-      refine ⟨(n / T) * d + r, ?_⟩
-      dsimp only [k]
-      have hdiv_d : ((n / T) * d + r) / d = n / T := by
-        rw [Nat.mul_comm, Nat.mul_add_div hd, Nat.div_eq_of_lt hr, add_zero]
-      have hmod_d : ((n / T) * d + r) % d = r := by
-        rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hr]
-      simp only [hdiv_d, hmod_d, hrEq]
-      linarith
-    · rintro ⟨j, rfl⟩
-      dsimp only [k]
-      rw [add_comm, aMod_add_mul hper]
-      exact hL_zero _ _
-  have hinf : Set.Infinite {n : ℕ | (p : ℤ) ∣ a n} := by
-    refine Set.infinite_of_injective_forall_mem hk_mono.injective fun j => ?_
-    exact (hk_iff (k j)).mpr ⟨j, rfl⟩
-  have hk_shift : ∀ j : ℕ, k (j + d) = k j + T := by
-    intro j
-    dsimp only [k]
-    have hdiv_d : (j + d) / d = j / d + 1 := Nat.add_div_right j hd
-    have hmod_d : (j + d) % d = j % d := Nat.add_mod_right j d
-    simp only [hdiv_d, hmod_d]
-    ring
-  refine ⟨hinf, k, hk_mono, hk_iff, 0, d, hd, fun j _ => ?_⟩
-  simp only [gap]
-  have h1 : j + d + 1 = (j + 1) + d := by omega
-  rw [h1, hk_shift (j + 1), hk_shift j]
+    have h3 := hcount _ hge
+    rw [hcn] at h3
+    have h4 := Nat.nth_count ((hper _ hge).mpr hPn)
+    rw [h3] at h4
+    exact h4
+  refine ⟨Nat.count P N0, c, hcpos, ?_⟩
+  intro i hi
+  have e1 : i + c + 1 = (i + 1) + c := by omega
+  rw [e1, hnth (i + 1) (by omega), hnth i hi]
   omega
 
-private lemma main_proof :
-    ∀ p : ℕ, Nat.Prime p →
-      Set.Infinite {n : ℕ | (p : ℤ) ∣ a n} ∧
-      ∃ k : ℕ → ℕ,
-        StrictMono k ∧
-        (∀ n : ℕ, (p : ℤ) ∣ a n ↔ ∃ j : ℕ, k j = n) ∧
-        ∃ N d : ℕ, 0 < d ∧ ∀ j : ℕ, N ≤ j → gap k (j + d) = gap k j := by
+theorem main' : 
+    ∀ p : ℕ, p.Prime →
+      {n : ℕ | (p : ℤ) ∣ a n}.Infinite ∧
+        ∃ N L : ℕ, 0 < L ∧ ∀ i : ℕ, N ≤ i →
+          Nat.nth (fun n => (p : ℤ) ∣ a n) (i + L + 1) - Nat.nth (fun n => (p : ℤ) ∣ a n) (i + L) =
+            Nat.nth (fun n => (p : ℤ) ∣ a n) (i + 1) - Nat.nth (fun n => (p : ℤ) ∣ a n) i
+    := by
   intro p hp
-  by_cases hp23 : p = 23
-  · subst hp23
-    exact solve_23
-  · rcases state_periodic hp hp23 with ⟨T, hT, hper⟩
-    exact solve_of_periodic hT hper
+  have : Fact p.Prime := ⟨hp⟩
+  have : NeZero p := ⟨hp.ne_zero⟩
+  have hP : ∀ n, ((p : ℤ) ∣ a n) ↔ (sg p n).2.1 = 0 := by
+    intro n
+    show _ ↔ (((coords n).2.1 : ℤ) : ZMod p) = 0
+    rw [ZMod.intCast_zmod_eq_zero_iff_dvd]
+    rfl
+  by_cases h23 : p = 23
+  · subst h23
+    obtain ⟨k23, k1, k3⟩ := c23
+    have hbase : sg 23 (1 + 22) = sg 23 1 := by
+      show sg 23 23 = sg 23 1
+      simp only [sg, k23, k1]
+      decide
+    have hper : ∀ n, 1 ≤ n → sg 23 (n + 22) = sg 23 n := by
+      intro n hn
+      induction n, hn using Nat.le_induction with
+      | base => exact hbase
+      | succ n hn ih =>
+        have e : n + 1 + 22 = (n + 22) + 1 := by omega
+        rw [e, sg_succ 23 (n + 22), ih, sg_succ 23 n]
+    refine gen _ 1 22 3 (by norm_num) ?_ (by norm_num) ?_
+    · intro n hn
+      rw [hP, hP, hper n hn]
+    · show ((23 : ℕ) : ℤ) ∣ (coords 3).2.1
+      rw [k3]
+      norm_num
+  · obtain ⟨x, y, hxy, hσ⟩ := Finite.exists_ne_map_eq_of_infinite (sg p)
+    wlog hlt : x < y generalizing x y with H
+    · exact H y x hxy.symm hσ.symm (by omega)
+    obtain ⟨T, rfl⟩ : ∃ T, y = x + T := ⟨y - x, by omega⟩
+    have hT : 0 < T := by omega
+    have hinj := stepF_inj p hp h23
+    have hdown : ∀ d, d ≤ x → sg p (x - d + T) = sg p (x - d) := by
+      intro d
+      induction d with
+      | zero => intro _; exact hσ.symm
+      | succ d ih =>
+        intro hd
+        have ih' := ih (by omega)
+        have e1 : x - d = (x - (d + 1)) + 1 := by omega
+        have e2 : x - d + T = (x - (d + 1) + T) + 1 := by omega
+        rw [e2, e1, sg_succ, sg_succ] at ih'
+        exact hinj ih'
+    have h0T : sg p (0 + T) = sg p 0 := by
+      have := hdown x (le_refl x)
+      simpa using this
+    have hall : ∀ n, sg p (n + T) = sg p n := by
+      intro n
+      induction n with
+      | zero => exact h0T
+      | succ n ih =>
+        have e : n + 1 + T = (n + T) + 1 := by omega
+        rw [e, sg_succ p (n + T), ih, sg_succ p n]
+    refine gen _ 0 T 0 hT ?_ (le_refl 0) ?_
+    · intro n _
+      rw [hP, hP, hall n]
+    · rw [hP]
+      simp [sg, coords]
 
-end OMA.S_oeis_a377110_primes_proof
+end OMA.OEISA377110PRIMES
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a377110_primes.main :=
-  OMA.S_oeis_a377110_primes_proof.main_proof
+theorem OMA.solution : type_of% @OMA.S_oeis_a377110_primes.main := by
+  exact OMA.OEISA377110PRIMES.main'
